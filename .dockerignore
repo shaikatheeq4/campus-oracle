@@ -1,0 +1,9 @@
+*
+!pyproject.toml
+!uv.lock
+!campus_oracle/
+!campus_oracle/**
+!seed-data/
+!seed-data/**
+**/__pycache__/
+**/*.pyc

@@ -1,0 +1,6 @@
+{
+  "catalog": "catalog.sqlite3",
+  "schema_version": 10,
+  "pdf_storage": "catalog.sqlite3-files",
+  "pdf_count": 0
+}

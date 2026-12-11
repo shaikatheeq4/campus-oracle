@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paper administration · Campus Oracle</title>
+  <link rel="stylesheet" href="/static/styles.css?v=paper-library">
+  <link rel="stylesheet" href="/static/paper-admin.css">
+  <script src="/static/paper-admin.js?v=ocr-review" type="module"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="wordmark home-link" href="/"><span class="book-mark" aria-hidden="true"></span>Campus Oracle</a>
+      <a class="university-link" href="/papers">Student paper library</a>
+    </div>
+  </header>
+  <main class="shell admin-main">
+    <header>
+      <h1>Paper administration</h1>
+      <p>Publish official archive links and maintain paper records.</p>
+    </header>
+    <form id="admin-connect" class="admin-panel">
+      <label>Administrator token <input name="token" type="password" autocomplete="off" required></label>
+      <button class="submit">Unlock</button>
+      <p id="connection-status" role="status"></p>
+    </form>
+    <div id="admin-workspace" hidden>
+      <div class="admin-top">
+        <nav aria-label="Administration">
+          <a href="#archive-queue">Official archive</a>
+          <a href="#requests-queue">Requests</a><a href="#paper-maintenance">Corrections and OCR</a>
+          <a href="#mapping-queue">Subject mappings</a>
+        </nav>
+        <button id="admin-lock" type="button">Lock</button>
+      </div>
+      <p id="admin-status" role="status"></p>
+      <section id="archive-queue" class="admin-panel">
+        <h2>Official archive</h2>
+        <form id="admin-sync">
+          <div class="admin-fields">
+            <label>Regulation <input name="regulation" value="R18" required></label>
+            <label>Term <input name="term" value="I-I" required></label>
+            <label>Branch <input name="branch" value="CSE" required></label>
+            <label>Subject <input name="subject" value="BASIC ELECTRICAL ENGINEERING" required></label>
+          </div>
+          <button>Sync official links</button>
+        </form>
+        <h3>Discovered papers</h3>
+        <ul id="archive-papers" class="admin-records"></ul>
+        <h3>Recent runs</h3>
+        <ul id="archive-runs" class="admin-records"></ul>
+        <pre id="run-details" hidden></pre>
+      </section>
+      <section id="requests-queue" class="admin-panel">
+        <h2>Student requests</h2>
+        <ul id="student-requests" class="admin-records"></ul>
+      </section>
+      <section id="paper-maintenance" class="admin-panel">
+        <h2>Corrections and OCR</h2>
+        <form id="load-paper" class="admin-row">
+          <label>Catalog paper ID <input name="id" type="number" min="1" required></label>
+          <button>Load paper</button>
+        </form>
+        <form id="correct-paper" hidden>
+          <h3 id="correction-title"></h3>
+          <div class="admin-fields">
+            <label>Exam year <input name="exam_year" type="number" min="1900" max="2100"></label>
+            <label>Exam session <input name="exam_session" maxlength="80"></label>
+            <label>Exam type <select name="exam_type"><option value="">Unknown</option><option>regular</option><option>supplementary</option></select></label>
+            <label>Paper code <input name="paper_code" maxlength="80"></label>
+            <label>Maximum marks <input name="maximum_marks" type="number" min="1"></label>
+            <label>Duration in minutes <input name="duration_minutes" type="number" min="1"></label>
+            <label>Solutions <select name="solved"><option value="">Unknown</option><option value="true">Solved</option><option value="false">Unsolved</option></select></label>
+          </div>
+          <div class="admin-row">
+            <button>Save corrections</button>
+            <label>Specific PDF page (optional) <input id="ocr-page" type="number" min="1" max="100"></label>
+            <button id="ocr-paper" type="button">OCR next four textless pages</button>
+          </div>
+          <p id="ocr-result" role="status"></p>
+          <div id="ocr-review" hidden>
+            <button id="review-questions" type="button">Review extracted questions</button>
+            <p id="question-review-status" role="status"></p>
+            <ol id="extracted-questions" class="admin-records"></ol>
+          </div>
+        </form>
+      </section>
+      <section id="mapping-queue" class="admin-panel">
+        <h2>Subject mappings</h2>
+        <form id="map-subjects">
+          <div class="admin-fields">
+            <label>First subject <select name="left_subject_id" required></select></label>
+            <label>Second subject <select name="right_subject_id" required></select></label>
+            <label>Relationship <select name="relationship"><option>partial</option><option>exact</option></select></label>
+            <label>Confidence (0–1) <input name="confidence" type="number" min="0" max="1" step=".01" required></label>
+            <label>Status <select name="verification_status"><option>pending</option><option>verified</option><option>rejected</option></select></label>
+            <label>Syllabus evidence <input name="evidence_notes" maxlength="240" required></label>
+          </div>
+          <button>Save mapping</button>
+        </form>
+        <ul id="subject-mappings" class="admin-records"></ul>
+      </section>
+    </div>
+  </main>
+  <dialog id="review-dialog" aria-labelledby="review-title">
+    <header class="admin-row"><h2 id="review-title">Publish official link</h2>
+      <form method="dialog"><button>Close</button></form>
+    </header>
+    <form id="review-form">
+      <p id="review-kind"></p>
+      <div class="admin-fields">
+        <label>University <input name="university" required></label>
+        <label>University code <input name="university_code" required></label>
+        <label>Degree <input name="degree" required value="B.Tech"></label>
+        <label>Regulation <input name="regulation"></label>
+        <label>Subject <input name="subject" required></label>
+        <label>Subject code <input name="subject_code"></label>
+        <label>Branch <input name="branch"></label>
+        <label>Branch code <input name="branch_code"></label>
+        <label>Semester number <input name="semester" type="number" min="1" max="8"></label>
+        <label>Exam year <input name="exam_year" type="number" min="1900" max="2100"></label>
+        <label>Exam session <input name="exam_session"></label>
+        <label>Exam type <select name="exam_type"><option value="">Unknown</option><option>regular</option><option>supplementary</option></select></label>
+        <label>Maximum marks <input name="maximum_marks" type="number" min="1"></label>
+        <label>Duration in minutes <input name="duration_minutes" type="number" min="1"></label>
+        <label>Solutions <select name="solved"><option value="">Unknown</option><option value="true">Solved</option><option value="false">Unsolved</option></select></label>
+        <label>Original HTTPS URL <input name="original_url" type="url"></label>
+      </div>
+      <label>Permission and verification notes <textarea name="permission_notes" required maxlength="240"></textarea></label>
+      <div class="admin-row">
+        <button class="submit">Publish link</button>
+        <p id="review-status" role="status"></p>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

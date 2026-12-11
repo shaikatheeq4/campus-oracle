@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campus Oracle</title>
+  <link rel="stylesheet" href="/static/styles.css?v=focused-views">
+  <link rel="stylesheet" href="/static/papers.css?v=focused-views">
+  <script src="/static/views.js" defer></script>
+  <script src="/static/papers.js?v=focused-views" type="module"></script>
+  <script src="/static/app.js?v=answer-diagnostics" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <p class="wordmark"><span class="book-mark" aria-hidden="true"></span>Campus Oracle</p>
+      <nav class="masthead-nav" aria-label="Main navigation">
+        <a class="view-link" href="/" data-view="ask">Ask AI</a>
+        <a class="view-link" href="/papers" data-view="papers">Exam Papers</a>
+        <a class="university-link" href="https://annamacharyauniversity.edu.in/" target="_blank" rel="noopener">
+          University website <span aria-hidden="true">↗</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+  <section class="shell workbench" id="ask-campus-oracle" aria-labelledby="page-title">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="institution">Annamacharya University</p>
+      <h1 id="page-title" tabindex="-1">Find it in the university records</h1>
+      <p class="intro-description">Get cited answers about Annamacharya University syllabi, regulations, fees, and campus services.</p>
+    </section>
+
+    <section class="composer" aria-label="Ask a question">
+      <form id="ask-form" method="post" action="/ask" novalidate>
+        <label class="question-label" for="question">Your question</label>
+        <div class="question-field">
+          <textarea id="question" name="question" rows="3" maxlength="1000" required
+            placeholder="e.g. What are the B.Tech exam eligibility requirements?"
+            aria-keyshortcuts="Control+Enter Meta+Enter"></textarea>
+          <button class="clear-question" id="clear-question" type="button" aria-label="Clear question" hidden>×</button>
+        </div>
+        <p class="form-feedback" id="form-feedback" role="alert" hidden></p>
+        <div class="form-actions">
+          <div class="scope-field" id="scope-field" hidden>
+            <label id="scope-label" for="scope-toggle">Search in</label>
+            <div class="scope-picker">
+              <button class="scope-toggle" id="scope-toggle" type="button" aria-expanded="false"
+                aria-controls="scope-panel" aria-labelledby="scope-label scope-value" disabled>
+                <span id="scope-value">All sources</span>
+                <span class="scope-chevron" aria-hidden="true"></span>
+              </button>
+              <div class="scope-panel" id="scope-panel" hidden>
+                <div class="scope-options" id="scope-options" role="group" aria-label="Quick search scopes"></div>
+                <button id="browse-scopes" class="browse-scopes" type="button" aria-haspopup="dialog">
+                  Browse all sources <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="submit-group">
+            <small class="shortcut"><kbd id="shortcut-key">Ctrl</kbd> + <kbd>Enter</kbd></small>
+            <button class="submit" id="submit" type="submit" disabled>
+              <span id="submit-label">Ask question</span>
+              <span class="submit-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </form>
+      <div class="examples" role="group" aria-label="Example questions">
+        <span>Try a question</span>
+        <button class="example" type="button" data-question="What is the minimum attendance to sit for AU24 B.Tech exams, including any exceptions?">AU24 exam attendance</button>
+        <button class="example" type="button" data-question="How many total credits are listed for B.Tech. CSE Semester VI?">Semester VI credits</button>
+        <button class="example" type="button" data-question="How do I pay my examination fees online?">How to pay exam fees</button>
+      </div>
+      <aside class="catalogue" aria-label="Indexed collection">
+        <div>
+          <p><strong id="source-count">–</strong> indexed sources</p>
+          <p id="active-summary" role="status">Loading university sources…</p>
+        </div>
+        <button class="catalogue-button" id="browse-sources" type="button" aria-haspopup="dialog" disabled>
+          View sources <span aria-hidden="true">→</span>
+        </button>
+      </aside>
+      <noscript><p>Enable JavaScript to ask a question.</p></noscript>
+    </section>
+
+    <section class="result" id="result" aria-labelledby="result-title" hidden>
+      <div class="result-heading">
+        <span class="search-loader" id="search-loader" aria-hidden="true" hidden>
+          <i></i><i></i><i></i>
+        </span>
+        <h2 id="result-title" tabindex="-1"></h2>
+      </div>
+      <p id="status" role="status"></p>
+      <div id="claims"></div>
+    </section>
+
+  </section>
+
+  <section id="previous-year-papers" class="shell paper-library" aria-labelledby="paper-library-title">
+    <header class="paper-intro">
+      <div>
+        <h1 id="paper-library-title" tabindex="-1">Previous Year Papers</h1>
+        <p>Find official and community-shared exam papers by subject, regulation, and exam session.</p>
+      </div>
+    </header>
+    <div class="paper-controls">
+    <div class="paper-tabs" role="tablist" aria-label="Previous Year Papers tools">
+      <button type="button" id="paper-search-tab" role="tab" aria-selected="true" aria-controls="paper-search-view">Search &amp; filter</button>
+      <button type="button" id="subject-directory-tab" role="tab" aria-selected="false" aria-controls="subject-directory" tabindex="-1">Browse by branch</button>
+    </div>
+    <div id="paper-search-view" role="tabpanel" aria-labelledby="paper-search-tab">
+    <form id="paper-search" class="paper-search" role="search">
+      <div class="paper-search-row">
+        <label for="paper-query">Subject or subject code</label>
+        <input id="paper-query" name="q" type="search" maxlength="120" list="paper-subjects" placeholder="Enter a subject name or code" autocomplete="off">
+        <datalist id="paper-subjects"></datalist>
+        <button type="submit" class="submit">Search papers</button>
+      </div>
+      <div class="paper-filters">
+        <div class="paper-filter-grid">
+          <label>University <select name="university">
+            <option value="AU" selected>Annamacharya University</option><option value="">Any university</option>
+          </select></label>
+          <label>Branch <select name="branch"><option value="">Any branch</option></select></label>
+          <label>Regulation <select name="regulation"><option value="">Any regulation</option></select></label>
+          <label>Semester <select name="semester"><option value="">Any semester</option>
+            <option>1</option><option>2</option><option>3</option><option>4</option>
+            <option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+          <label>Exam year <select name="exam_year"><option value="">Any exam year</option></select></label>
+          <label>Exam type <select name="exam_type"><option value="">Any exam type</option>
+            <option value="regular">Regular</option><option value="supplementary">Supplementary</option></select></label>
+          <label>Sort <select name="sort"><option value="latest">Latest first</option><option value="oldest">Oldest first</option></select></label>
+        </div>
+        <button id="clear-papers" class="paper-button" type="button">Clear filters</button>
+      </div>
+      <p id="filter-warning" role="status" hidden>Filter options couldn’t be loaded. You can still search by subject.</p>
+    </form>
+    </div>
+    <section id="subject-directory" class="paper-search subject-directory" role="tabpanel" aria-labelledby="subject-directory-tab" hidden>
+      <div class="paper-filter-grid subject-directory-filters">
+        <label>Branch <select id="directory-branch"><option value="">Choose a branch</option></select></label>
+        <label>Regulation <select id="directory-regulation" disabled><option value="">All regulations</option></select></label>
+        <label>Semester <select id="directory-semester" disabled><option value="">All semesters</option></select></label>
+      </div>
+      <p id="directory-status" role="status">Choose a branch to see its published subjects.</p>
+      <ul id="directory-courses" class="directory-courses"></ul>
+      <a class="paper-button" href="https://annamacharyauniversity.edu.in/e-resources/" target="_blank" rel="noopener">University digital library ↗</a>
+    </section>
+    </div>
+    <section id="paper-results-panel" aria-labelledby="paper-results-title">
+      <div class="paper-results-heading">
+        <h2 id="paper-results-title" tabindex="-1">Exam papers</h2><p id="paper-count" role="status"></p>
+      </div>
+      <p id="paper-message" class="paper-message" role="status">Loading papers…</p>
+      <div id="paper-suggestions" class="paper-actions"></div>
+      <button id="request-paper" class="paper-button" type="button" hidden>Request this paper</button>
+      <p id="paper-request-status" role="status"></p>
+      <button id="retry-papers" class="paper-button" type="button" hidden>Try again</button>
+      <ul id="paper-results" class="paper-results"></ul>
+      <nav id="paper-pagination" class="paper-pagination" aria-label="Paper result pages" hidden>
+        <button type="button" id="previous-papers" class="paper-button">Previous</button>
+        <span id="paper-page"></span>
+        <button type="button" id="next-papers" class="paper-button">Next</button>
+      </nav>
+      <noscript><p>Enable JavaScript to search the paper catalog.</p></noscript>
+    </section>
+  </section>
+  </main>
+
+  <dialog id="source-dialog" aria-labelledby="library-title">
+    <header class="dialog-header">
+      <div>
+        <h2 id="library-title">Source library</h2>
+        <p>Open the original source or limit your question to it.</p>
+      </div>
+      <form method="dialog">
+        <button class="close-library" type="submit" aria-label="Close source library">×</button>
+      </form>
+    </header>
+    <div class="library-filter">
+      <input type="search" id="source-filter" aria-label="Filter sources" placeholder="Find a source by title or regulation">
+    </div>
+    <p class="library-empty" id="library-empty" role="status"></p>
+    <ul class="document-list" id="document-list"></ul>
+  </dialog>
+  <dialog id="paper-viewer" aria-labelledby="viewer-title">
+    <header class="viewer-header">
+      <h2 id="viewer-title">Question paper</h2>
+      <form method="dialog"><button type="submit" class="paper-button">Close viewer</button></form>
+    </header>
+    <iframe id="viewer-frame" title="Question paper PDF"></iframe>
+    <a id="viewer-open" href="#" target="_blank" rel="noopener">Open PDF in a new tab ↗</a>
+  </dialog>
+  <dialog id="paper-upload" class="paper-tool-dialog" aria-labelledby="upload-title">
+    <header class="viewer-header"><h2 id="upload-title">Upload a paper</h2>
+      <form method="dialog"><button class="paper-button">Close</button></form>
+    </header>
+    <form id="paper-upload-form" class="paper-tool-form">
+      <label>Subject <input name="subject" maxlength="240" required></label>
+      <label>Subject code <input name="subject_code" maxlength="80"></label>
+      <div><label for="upload-university">University</label>
+        <select id="upload-university" name="university"><option value="AU">Annamacharya University</option></select>
+      </div>
+      <div><label for="upload-branch">Branch</label>
+        <select id="upload-branch" name="branch"><option value="">Choose a branch (optional)</option></select>
+      </div>
+      <label>Regulation <input name="regulation" maxlength="80"></label>
+      <label>Semester <input name="semester" type="number" min="1" max="8"></label>
+      <label>Exam year <input name="exam_year" type="number" min="1900" max="2100"></label>
+      <label>Exam type <select name="exam_type"><option value="">Unknown</option><option>regular</option><option>supplementary</option></select></label>
+      <label>Question paper PDF <input name="pdf" type="file" accept=".pdf,application/pdf" required></label>
+      <label class="paper-consent"><input name="public_consent" value="true" type="checkbox" required> I have permission to publish and share this PDF.</label>
+      <label class="paper-consent"><input name="analysis_allowed" value="true" type="checkbox"> Allow text extraction and Oracle analysis.</label>
+      <button class="submit">Publish paper</button>
+      <p id="paper-upload-status" role="status"></p>
+    </form>
+  </dialog>
+  <dialog id="paper-analysis" class="paper-tool-dialog" aria-labelledby="paper-analysis-title">
+    <header class="viewer-header"><h2 id="paper-analysis-title">Analyze with Oracle</h2>
+      <form method="dialog"><button class="paper-button">Close</button></form>
+    </header>
+    <div id="paper-frequency"></div>
+    <form id="paper-analysis-form" class="paper-tool-form">
+      <label>Ask about this paper <input name="question" maxlength="120" required></label>
+      <label>Evidence <select name="scope" class="paper-button">
+        <option value="paper">This paper</option><option value="subject">Same subject · latest three exam years</option>
+      </select></label>
+      <button class="submit">Ask Oracle</button>
+    </form>
+    <div id="paper-analysis-answer" role="status"></div>
+  </dialog>
+</body>
+</html>

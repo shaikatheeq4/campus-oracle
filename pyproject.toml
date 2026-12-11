@@ -1,0 +1,9 @@
+[project]
+name = "campus-oracle"
+version = "0.1.0"
+description = "Page-by-page PDF text extraction for Campus Oracle"
+requires-python = ">=3.10"
+dependencies = ["fastapi>=0.115", "openai>=2", "pydantic>=2", "pypdf>=6", "uvicorn>=0.30"]
+
+[project.optional-dependencies]
+ocr = ["tesserocr>=2.13,<3"]
