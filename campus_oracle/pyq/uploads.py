@@ -34,6 +34,8 @@ def validate_pdf(path: Path, text_output: Path | None = None, *, public: bool = 
     )
     if result.returncode == 2:
         raise ValueError("Public PDFs cannot contain active forms, scripts, or attachments.")
+    if result.returncode == 3:
+        raise ValueError("This PDF appears to be a syllabus. Upload a previous exam question paper.")
     if result.returncode != 0 or not result.stdout.strip().isdigit():
         raise ValueError("Upload must be a readable, unencrypted PDF with 1–100 pages.")
     return int(result.stdout)

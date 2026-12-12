@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Campus Oracle</title>
-  <link rel="stylesheet" href="/static/styles.css?v=focused-views">
+  <link rel="stylesheet" href="/static/styles.css?v=paper-search">
   <link rel="stylesheet" href="/static/papers.css?v=focused-views">
   <script src="/static/views.js" defer></script>
-  <script src="/static/papers.js?v=focused-views" type="module"></script>
+  <script src="/static/papers.js?v=paper-search" type="module"></script>
   <script src="/static/app.js?v=answer-diagnostics" defer></script>
 </head>
 <body>
@@ -122,7 +122,7 @@
       <div class="paper-filters">
         <div class="paper-filter-grid">
           <label>University <select name="university">
-            <option value="AU" selected>Annamacharya University</option><option value="">Any university</option>
+            <option value="" selected>Any university</option><option value="AU">Annamacharya University</option>
           </select></label>
           <label>Branch <select name="branch"><option value="">Any branch</option></select></label>
           <label>Regulation <select name="regulation"><option value="">Any regulation</option></select></label>
@@ -145,7 +145,7 @@
         <label>Regulation <select id="directory-regulation" disabled><option value="">All regulations</option></select></label>
         <label>Semester <select id="directory-semester" disabled><option value="">All semesters</option></select></label>
       </div>
-      <p id="directory-status" role="status">Choose a branch to see its published subjects.</p>
+      <p id="directory-status" role="status">Choose a branch to find question papers by subject.</p>
       <ul id="directory-courses" class="directory-courses"></ul>
       <a class="paper-button" href="https://annamacharyauniversity.edu.in/e-resources/" target="_blank" rel="noopener">University digital library ↗</a>
     </section>
@@ -155,7 +155,7 @@
         <h2 id="paper-results-title" tabindex="-1">Exam papers</h2><p id="paper-count" role="status"></p>
       </div>
       <p id="paper-message" class="paper-message" role="status">Loading papers…</p>
-      <div id="paper-suggestions" class="paper-actions"></div>
+      <a id="paper-library-link" class="paper-button" href="https://annamacharyauniversity.edu.in/e-resources/" target="_blank" rel="noopener" hidden>Annamacharya digital library ↗</a>
       <button id="request-paper" class="paper-button" type="button" hidden>Request this paper</button>
       <p id="paper-request-status" role="status"></p>
       <button id="retry-papers" class="paper-button" type="button" hidden>Try again</button>

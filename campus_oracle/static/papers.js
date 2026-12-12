@@ -12,10 +12,10 @@ const frame = document.querySelector("#viewer-frame");
 const viewerOpen = document.querySelector("#viewer-open");
 const pageSize = 12;
 let currentPage = 1;
-let filters = new URLSearchParams({ university: form.elements.university.value });
+let filters = new URLSearchParams();
 let controller;
 let visiblePapers = [];
-const suggestions = document.querySelector("#paper-suggestions");
+const libraryLink = document.querySelector("#paper-library-link");
 const requestPaper = document.querySelector("#request-paper");
 const requestStatus = document.querySelector("#paper-request-status");
 const uploadDialog = document.querySelector("#paper-upload");
@@ -79,11 +79,6 @@ function originalPaperUrl(source) {
   return url.href;
 }
 
-function contextLabel(paper) {
-  const atAnnamacharya = paper.university_code === "AU" || /^Annamacharya University\b/i.test(paper.university);
-  return atAnnamacharya ? "" : "Reference paper · different university";
-}
-
 function showPdf(paper) {
   document.querySelector("#viewer-title").textContent = paper.subject;
   frame.src = paper.pdf_url;
@@ -104,8 +99,7 @@ function renderPapers() {
     const solutions = paper.solved ? "Solved" : paper.solved === false ? "Unsolved" : "Question paper";
     cardTop.append(node("span", solutions, paper.solved ? "paper-badge solved" : "paper-badge"));
     card.append(cardTop, node("h3", paper.subject));
-    const context = contextLabel(paper);
-    if (context) card.append(node("p", context, "paper-context"));
+    card.append(node("p", paper.university, "paper-context"));
     const examType = { regular: "Regular", supplementary: "Supplementary" }[paper.exam_type];
     card.append(node("p", [paper.regulation, sessionLabel(paper), examType, paper.degree].filter(Boolean).join(" · ")));
     const source = paper.sources.find((entry) => entry.original_url);
@@ -164,7 +158,7 @@ async function showDiscovery() {
   retry.hidden = true;
   visiblePapers = [];
   renderPapers();
-  suggestions.replaceChildren();
+  libraryLink.hidden = true;
   try {
     const result = await jsonRequest("/api/pyq/discover", { signal: request.signal });
     if (request.signal.aborted) return;
@@ -175,19 +169,7 @@ async function showDiscovery() {
       message.hidden = true;
       return;
     }
-    message.textContent = result.subjects.length
-      ? "Explore subjects found in official archives. You can also publish a paper you have permission to share."
-      : "No papers are published yet. Upload a paper you have permission to share.";
-    for (const subject of result.subjects) {
-      const button = node("button", subject.name + " · " + subject.discovered + " archive links", "paper-button");
-      button.type = "button";
-      button.addEventListener("click", () => {
-        form.elements.q.value = subject.name;
-        form.elements.university.value = "";
-        form.requestSubmit();
-      });
-      suggestions.append(button);
-    }
+    message.textContent = "No papers are published yet.";
   } catch {
     if (request.signal.aborted) return;
     message.textContent = "The paper catalog couldn’t be loaded. Try again.";
@@ -239,36 +221,34 @@ function renderDirectory() {
   directoryCourses.replaceChildren();
   directoryStatus.textContent = matches.length
     ? matches.length + (matches.length === 1 ? " subject offering" : " subject offerings")
-    : "No published course tables match this selection.";
+    : "No subjects match this selection.";
   for (const course of matches) {
     const row = node("li");
     const summary = node("div");
     summary.append(node("strong", course.name), node("p", [
       course.code, course.regulation, "Semester " + course.semester,
     ].join(" · ")));
-    if (!course.paper_count) summary.append(node("p", "No paper on file"));
+    if (!course.paper_count) summary.append(node("p", "No matching question papers on file"));
     const actions = node("div", "", "paper-actions");
-    const syllabus = action("Syllabus · PDF p. " + course.source_page, course.source_url + "#page=" + course.source_page);
-    syllabus.target = "_blank";
-    syllabus.rel = "noopener";
-    actions.append(syllabus);
-    if (course.paper_count) {
-      const button = node("button", course.paper_count + (course.paper_count === 1 ? " paper" : " papers"), "paper-button");
-      button.type = "button";
-      button.addEventListener("click", () => {
-        selectPaperTab(paperTabs[0]);
-        form.reset();
-        for (const [key, value] of Object.entries({
-          q: course.code, university: "AU", regulation: course.regulation, branch: course.branch,
-          semester: String(course.semester),
-        })) form.elements.namedItem(key).value = value;
-        filters = new URLSearchParams(new FormData(form));
-        for (const [key, value] of [...filters]) if (!value) filters.delete(key);
-        searchPapers(1, true);
-        heading.scrollIntoView({ block: "start" });
-      });
-      actions.append(button);
-    }
+    const label = course.paper_count
+      ? `View ${course.paper_count} question ${course.paper_count === 1 ? "paper" : "papers"}`
+      : "Search question papers";
+    const button = node("button", label, "paper-button");
+    button.type = "button";
+    button.addEventListener("click", () => {
+      selectPaperTab(paperTabs[0]);
+      form.reset();
+      const selection = {
+        q: course.code, university: "AU", regulation: course.regulation, branch: course.branch,
+        semester: String(course.semester),
+      };
+      for (const [key, value] of Object.entries(selection)) form.elements.namedItem(key).value = value;
+      filters = new URLSearchParams(selection);
+      updateSuggestions();
+      searchPapers(1, true);
+      heading.scrollIntoView({ block: "start" });
+    });
+    actions.append(button);
     row.append(summary, actions);
     directoryCourses.append(row);
   }
@@ -282,7 +262,7 @@ directoryBranch.addEventListener("change", async () => {
   directoryRegulation.value = directorySemester.value = "";
   directoryRegulation.disabled = directorySemester.disabled = true;
   if (!directoryBranch.value) {
-    directoryStatus.textContent = "Choose a branch to see its published subjects.";
+    directoryStatus.textContent = "Choose a branch to find question papers by subject.";
     return;
   }
   const request = new AbortController();
@@ -341,7 +321,7 @@ async function searchPapers(page = 1, moveFocus = false) {
   params.set("page", page);
   params.set("page_size", pageSize);
   heading.textContent = "Exam papers";
-  suggestions.replaceChildren();
+  libraryLink.hidden = true;
   requestPaper.hidden = true;
   requestStatus.textContent = "";
   message.textContent = "Loading papers…";
@@ -373,6 +353,7 @@ async function searchPapers(page = 1, moveFocus = false) {
         : "No papers are published yet.";
       requestPaper.hidden = !filters.get("q");
       requestPaper.disabled = false;
+      libraryLink.hidden = !filters.get("q") || ![null, "AU"].includes(filters.get("university"));
       if (page === 1 && !result.total) await showPracticeReferences(request);
     }
     if (moveFocus && !request.signal.aborted) heading.focus();
@@ -387,16 +368,23 @@ async function searchPapers(page = 1, moveFocus = false) {
   }
 }
 
+function searchParams() {
+  const params = new URLSearchParams();
+  for (const [name, value] of new FormData(form)) {
+    if (value.trim()) params.set(name, value.trim());
+  }
+  return params;
+}
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  filters = new URLSearchParams();
-  for (const [name, value] of new FormData(form)) {
-    if (value.trim()) filters.set(name, value.trim());
-  }
+  filters = searchParams();
   searchPapers();
 });
 document.querySelector("#clear-papers").addEventListener("click", () => {
   form.reset();
+  filters = new URLSearchParams();
+  updateSuggestions();
   showDiscovery();
 });
 previous.addEventListener("click", () => searchPapers(currentPage - 1, true));
@@ -409,18 +397,19 @@ if (window.matchMedia("(max-width: 36rem)").matches) {
 }
 let suggestionTimer;
 let suggestionRequest;
-form.elements.q.addEventListener("input", () => {
+function updateSuggestions() {
   clearTimeout(suggestionTimer);
   suggestionRequest?.abort();
-  const query = form.elements.q.value.trim();
+  const params = searchParams();
   const list = document.querySelector("#paper-subjects");
   list.replaceChildren();
-  if (query.length < 2) return;
+  if ((params.get("q") || "").length < 2) return;
   suggestionTimer = setTimeout(async () => {
-    suggestionRequest = new AbortController();
+    const request = new AbortController();
+    suggestionRequest = request;
     try {
-      const matches = await jsonRequest("/api/pyq/subjects?q=" + encodeURIComponent(query), { signal: suggestionRequest.signal });
-      if (form.elements.q.value.trim() !== query) return;
+      const matches = await jsonRequest("/api/pyq/subjects?" + params, { signal: request.signal });
+      if (request.signal.aborted) return;
       for (const match of matches) {
         const option = node("option");
         option.value = match.code || match.name;
@@ -429,6 +418,11 @@ form.elements.q.addEventListener("input", () => {
       }
     } catch { /* Search remains available without suggestions. */ }
   }, 180);
+}
+
+form.elements.q.addEventListener("input", updateSuggestions);
+form.addEventListener("change", (event) => {
+  if (event.target instanceof HTMLSelectElement) updateSuggestions();
 });
 
 requestPaper.addEventListener("click", async () => {

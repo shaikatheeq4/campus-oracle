@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import contextmanager
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from campus_oracle.pyq.models import PaperFilters
 
@@ -45,6 +45,25 @@ OFFERINGS = """
     JOIN branches b ON b.id = o.branch_id
 """
 
+SYLLABUS_LINK = """(is_syllabus_url(ps.original_url) OR EXISTS (
+    SELECT 1 FROM curriculum_courses c
+    WHERE c.source_url = substr(ps.original_url || '#', 1, instr(ps.original_url || '#', '#') - 1)
+))"""
+
+PAPER_ACCESS = f"""EXISTS (
+    SELECT 1 FROM paper_sources ps
+    WHERE ps.paper_id = p.id AND ps.verification_status = 'verified' AND (
+        (ps.link_allowed = 1 AND public_url(ps.original_url) IS NOT NULL AND NOT {SYLLABUS_LINK})
+        OR (p.file_id IS NOT NULL AND ps.storage_allowed = 1
+            AND (ps.view_allowed = 1 OR ps.download_allowed = 1))
+    )
+)"""
+
+PUBLIC_PAPER = f"""p.verification_status = 'verified' AND ({PAPER_ACCESS} OR NOT EXISTS (
+    SELECT 1 FROM paper_sources ps WHERE ps.paper_id = p.id
+    AND ps.verification_status = 'verified' AND {SYLLABUS_LINK}
+))"""
+
 
 @contextmanager
 def connect(path: Path, *, read_only: bool = False):
@@ -53,6 +72,8 @@ def connect(path: Path, *, read_only: bool = False):
     connection = sqlite3.connect(target, uri=read_only, timeout=5, check_same_thread=not read_only)
     try:
         connection.row_factory = sqlite3.Row
+        connection.create_function("is_syllabus_url", 1, is_syllabus_url, deterministic=True)
+        connection.create_function("public_url", 1, public_url, deterministic=True)
         connection.execute("PRAGMA foreign_keys = ON")
         with connection:
             yield connection
@@ -100,8 +121,8 @@ def paper_search_terms(query):
     return [word for word in query.split() if word != "for"]
 
 
-def paper_conditions(filters: PaperFilters):
-    where = ["p.verification_status = 'verified'"]
+def paper_conditions(filters: PaperFilters, *, accessible_only=False):
+    where = ["p.verification_status = 'verified'", PAPER_ACCESS] if accessible_only else [PUBLIC_PAPER]
     values = []
     for column, value in (
         ("u.code", filters.university),
@@ -152,6 +173,13 @@ def public_url(value: str | None) -> str | None:
     return None
 
 
+def is_syllabus_url(value: str | None) -> bool:
+    if not public_url(value):
+        return False
+    path = unquote(urlsplit(value).path).casefold()
+    return bool(re.search(r"syllab(?:us|i)|course[-_ ]*structure|academic[-_ ]*regulations", path))
+
+
 def with_offerings_and_sources(connection, rows):
     papers = {row["id"]: dict(row, offerings=[], sources=[]) for row in rows}
     if not papers:
@@ -170,7 +198,8 @@ def with_offerings_and_sources(connection, rows):
     sources = connection.execute(f"""
         SELECT ps.paper_id, src.name, src.source_kind AS kind, ps.publication_date,
                NULLIF(ps.source_page, 0) AS source_page,
-               ps.collected_at, CASE WHEN ps.link_allowed = 1 THEN ps.original_url END AS original_url
+               ps.collected_at,
+               CASE WHEN ps.link_allowed = 1 AND NOT {SYLLABUS_LINK} THEN ps.original_url END AS original_url
         FROM paper_sources ps JOIN sources src ON src.id = ps.source_id
         WHERE ps.paper_id IN ({placeholders}) AND ps.verification_status = 'verified'
         ORDER BY CASE src.source_kind WHEN 'official' THEN 0 WHEN 'manual' THEN 1 ELSE 2 END, ps.id
@@ -200,25 +229,27 @@ def list_papers(connection, filters: PaperFilters):
 
 def get_paper(connection, paper_id: int):
     rows = connection.execute(
-        PAPER_COLUMNS + PAPER_SCOPE + " WHERE p.id = ? AND p.verification_status = 'verified'",
+        PAPER_COLUMNS + PAPER_SCOPE + f" WHERE p.id = ? AND {PUBLIC_PAPER}",
         (paper_id,),
     )
     return next(iter(with_offerings_and_sources(connection, rows)), None)
 
 
 def recent_papers(connection):
-    rows = connection.execute(PAPER_COLUMNS + PAPER_SCOPE + """
-        WHERE p.verification_status = 'verified' ORDER BY p.added_at DESC, p.id DESC LIMIT 10
+    rows = connection.execute(PAPER_COLUMNS + PAPER_SCOPE + f"""
+        WHERE {PUBLIC_PAPER}
+        ORDER BY p.added_at DESC, p.id DESC LIMIT 10
     """)
     return with_offerings_and_sources(connection, rows)
 
 
 def mapped_reference_papers(connection, query, university, regulation):
-    rows = connection.execute(PAPER_COLUMNS + PAPER_SCOPE + """
+    rows = connection.execute(PAPER_COLUMNS + PAPER_SCOPE + f"""
         WHERE p.verification_status = 'verified' AND EXISTS (
             SELECT 1 FROM paper_sources ps JOIN sources src ON src.id = ps.source_id
             WHERE ps.paper_id = p.id AND ps.verification_status = 'verified'
               AND ps.link_allowed = 1 AND src.source_kind = 'official'
+              AND public_url(ps.original_url) IS NOT NULL AND NOT {SYLLABUS_LINK}
         ) AND EXISTS (
             SELECT 1 FROM subject_mappings m
             JOIN subjects own ON own.id = CASE WHEN m.left_subject_id = s.id

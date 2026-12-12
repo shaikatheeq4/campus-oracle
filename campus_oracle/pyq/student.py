@@ -9,7 +9,7 @@ import re
 import sqlite3
 import subprocess
 import tempfile
-from collections import Counter, defaultdict
+from collections import defaultdict
 from itertools import groupby
 from pathlib import Path
 from threading import BoundedSemaphore
@@ -22,7 +22,7 @@ from starlette.concurrency import run_in_threadpool
 from campus_oracle.answer import ProviderError, ProviderTimeout, answer_question
 from campus_oracle.pyq import db, questions, uploads
 from campus_oracle.pyq.admin import CatalogPath
-from campus_oracle.pyq.models import Code, ExamType, FilterText, Paper, PaperReview, ReviewText, SearchText
+from campus_oracle.pyq.models import Code, ExamType, FilterText, Paper, PaperFilters, PaperReview, ReviewText, SearchText
 from campus_oracle.pyq.routes import Catalog, PaperId
 from campus_oracle.search import SearchIndex
 
@@ -36,44 +36,28 @@ logger = logging.getLogger(__name__)
 @router.get("/discover")
 def discover(connection: Catalog):
     papers = [Paper.model_validate(paper) for paper in db.recent_papers(connection)]
-    counts = Counter()
-    for row in connection.execute("""
-        SELECT c.metadata_json FROM source_candidates c JOIN sources s ON s.id = c.source_id
-        WHERE s.source_kind = 'official'
-    """):
-        subject = json.loads(row[0]).get("subject")
-        if subject:
-            counts[subject.title() if subject.isupper() else subject] += 1
-    return {"papers": papers, "subjects": [{"name": name, "discovered": total}
-                                           for name, total in counts.most_common(6)]}
+    return {"papers": papers, "subjects": []}
+
+
+class SubjectFilters(PaperFilters):
+    q: Annotated[str, Field(min_length=2, max_length=120)]
 
 
 @router.get("/subjects")
-def subjects(connection: Catalog, q: Annotated[str, Query(min_length=2, max_length=120)]):
-    term = " ".join(db.paper_search_terms(q))
-    if not term:
+def subjects(connection: Catalog, filters: Annotated[SubjectFilters, Query()]):
+    terms = db.paper_search_terms(filters.q)
+    if not terms:
         return []
-    return [dict(row) for row in connection.execute("""
-        WITH choices AS (
-        SELECT s.name, s.code FROM subjects s WHERE (
-            EXISTS (SELECT 1 FROM papers p WHERE p.subject_id = s.id AND p.verification_status = 'verified')
-            OR EXISTS (SELECT 1 FROM subject_mappings m WHERE m.verification_status = 'verified'
-                       AND (m.left_subject_id = s.id OR m.right_subject_id = s.id))
-        )
-        AND (instr(lower(s.name), lower(?)) > 0 OR instr(lower(s.code), lower(?)) > 0
-             OR EXISTS (SELECT 1 FROM subject_aliases a WHERE a.subject_id = s.id
-                        AND instr(lower(a.name), lower(?)) > 0))
-        UNION SELECT c.name, c.code FROM curriculum_courses c
-        WHERE instr(lower(c.name), lower(?)) > 0 OR instr(lower(c.code), lower(?)) > 0
-        )
-        SELECT name, code FROM choices
-        ORDER BY CASE WHEN instr(lower(code), ?) = 1 THEN 0 ELSE 1 END, name, code LIMIT 10
-    """, (term, term, term, term, term, term))]
+    conditions, values = db.paper_conditions(filters, accessible_only=True)
+    return [dict(row) for row in connection.execute(f"""
+        SELECT DISTINCT s.name, s.code {db.PAPER_SCOPE} {conditions}
+        ORDER BY CASE WHEN instr(lower(s.code), ?) = 1 THEN 0 ELSE 1 END, s.name, s.code LIMIT 10
+    """, [*values, " ".join(terms)])]
 
 
 @router.get("/curriculum")
 def curriculum(connection: Catalog, branch: Code, regulation: Code | None = None):
-    return [dict(row) for row in connection.execute("""
+    return [dict(row) for row in connection.execute(f"""
         SELECT c.branch, c.regulation, c.semester, c.code, c.name, c.source_url, c.source_page,
                (SELECT count(DISTINCT p.id) FROM papers p
                 JOIN subjects s ON s.id = p.subject_id
@@ -82,7 +66,7 @@ def curriculum(connection: Catalog, branch: Code, regulation: Code | None = None
                 JOIN paper_offerings po ON po.paper_id = p.id
                 JOIN subject_offerings o ON o.id = po.offering_id
                 JOIN branches b ON b.id = o.branch_id
-                WHERE p.verification_status = 'verified' AND u.code = 'AU' AND r.code = c.regulation
+                WHERE {db.PUBLIC_PAPER} AND u.code = 'AU' AND r.code = c.regulation
                   AND b.code = c.branch AND o.semester = c.semester AND (
                     s.code = c.code OR EXISTS (
                       SELECT 1 FROM subject_aliases a WHERE a.subject_id = s.id AND a.name = c.code

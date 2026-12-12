@@ -1,6 +1,7 @@
 """Validate PDF structure in a separate, time-limited process."""
 
 import json
+import re
 import sys
 
 from pypdf import PdfReader
@@ -28,6 +29,17 @@ def active_content(reader):
     return False
 
 
+def syllabus_text(text):
+    markers = (
+        r"\bcourse (?:objectives|outcomes)\b",
+        r"\b(?:course structure|syllab(?:us|i)|academic regulations)\b",
+        r"\bunit\s*[-–:]?\s*(?:i{1,3}|iv|v|[1-5])\b",
+        r"\b(?:textbooks|text books|reference books)\b",
+    )
+    normalized = " ".join(text.casefold().split())
+    return sum(bool(re.search(marker, normalized)) for marker in markers) >= 3
+
+
 def main():
     try:
         with open(sys.argv[1], "rb") as stream:
@@ -40,18 +52,24 @@ def main():
             pages = len(reader.pages)
             if not 1 <= pages <= 100:
                 return 1
-            if "--public" in sys.argv and active_content(reader):
+            public = "--public" in sys.argv
+            if public and active_content(reader):
                 return 2
             output_paths = [argument for argument in sys.argv[2:] if argument != "--public"]
-            if output_paths:
+            if output_paths or public:
                 remaining = 2_000_000
                 text = []
-                for page in reader.pages:
+                for index, page in enumerate(reader.pages):
+                    if not output_paths and index == 5:
+                        break
                     value = page.extract_text() or ""
                     remaining -= len(value)
                     if remaining < 0:
                         return 1
                     text.append(value)
+                if public and syllabus_text("\n".join(text[:5])):
+                    return 3
+            if output_paths:
                 with open(output_paths[0], "w", encoding="utf-8") as output:
                     json.dump(text, output, ensure_ascii=False)
     except Exception:

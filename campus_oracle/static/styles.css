@@ -121,18 +121,24 @@ a { color: var(--accent); text-underline-offset: .2em; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 .9rem;
+  gap: .25rem .5rem;
 }
 .view-link {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  justify-content: center;
+  min-height: 3rem;
+  padding: .4rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  background: var(--surface);
+  font-size: 1.0625rem;
   color: var(--muted);
   text-decoration: none;
   font-weight: 600;
 }
-.view-link:hover, .view-link[aria-current="page"] { color: var(--accent); }
-.view-link[aria-current="page"] { text-decoration: underline; text-underline-offset: .35em; }
+.view-link:hover, .view-link[aria-current="page"] { color: var(--accent); border-color: currentColor; }
+.view-link[aria-current="page"] { background: var(--quiet); }
 .home-link { color: var(--ink); text-decoration: none; }
 @media (max-width: 34rem) {
   .masthead-inner:has(.masthead-nav) { flex-wrap: wrap; gap: 0 .75rem; padding-top: .5rem; }

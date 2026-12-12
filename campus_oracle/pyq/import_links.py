@@ -32,6 +32,10 @@ def import_links(catalog: Path, manifest: Path) -> dict[str, int]:
             url = db.public_url(record.paper.original_url)
             if not url:
                 raise ValueError("Every paper must have a valid original HTTPS URL.")
+            if db.is_syllabus_url(url) or connection.execute(
+                "SELECT 1 FROM curriculum_courses WHERE source_url = ? LIMIT 1", (url.split("#", 1)[0],)
+            ).fetchone():
+                raise ValueError("A syllabus link cannot be imported as a question paper.")
             paper = record.paper.model_copy(update={
                 "link_allowed": True,
                 "view_allowed": False,
