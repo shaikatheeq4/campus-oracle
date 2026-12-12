@@ -2,31 +2,12 @@
 
 Campus Oracle helps students find university regulations, syllabi, and previous exam papers. The academic assistant returns page-level citations and source excerpts so students can verify an answer against the original document. The demo uses academic references from Annamacharya University and a searchable SQLite catalog of previous exam papers.
 
-## Run locally
+## Live demo
 
-Install Docker, then run:
+**[Open Campus Oracle](https://campus-oracle-demo.onrender.com/)** · [Browse exam papers](https://campus-oracle-demo.onrender.com/papers)
 
-```sh
-git clone https://github.com/shaikatheeq4/campus-oracle.git
-cd campus-oracle
-docker build -t campus-oracle .
-docker run --rm -p 127.0.0.1:8000:8000 campus-oracle
-```
-
-Open the [academic assistant](http://localhost:8000/), the [exam paper catalog](http://localhost:8000/papers), or the [interactive API docs](http://localhost:8000/docs). The [readiness endpoint](http://localhost:8000/ready) checks that the document index and paper catalog are available.
-
-### Two-minute walkthrough
-
-1. Ask **What are the promotion requirements from second year to third year under AU24?** The assistant has a direct answer path for this rule, so you can inspect the cited excerpt without an API key.
-2. Open **Exam Papers**, choose a branch and semester, and open a result to inspect its source link. The demo bundles catalog metadata and links. Exam paper PDFs are hosted by their sources.
-3. To try model-generated answers, export an API key in your shell and add the appropriate flags before the image name in the `docker run` command.
-
-| Provider | Docker flags |
-| --- | --- |
-| OpenAI (default) | `-e OPENAI_API_KEY` |
-| Gemini | `-e CAMPUS_ORACLE_PROVIDER=gemini -e GEMINI_API_KEY` |
-
-The container runs in demo mode, which disables student write endpoints.
+1. In the academic assistant, ask **What are the promotion requirements from second year to third year under AU24?** Open the citation to see the source excerpt behind the answer.
+2. In the exam paper catalog, choose a branch and semester, then open a result to inspect its exam details and source link.
 
 ## How it works
 
