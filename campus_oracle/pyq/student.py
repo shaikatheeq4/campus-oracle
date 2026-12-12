@@ -58,15 +58,18 @@ def subjects(connection: Catalog, filters: Annotated[SubjectFilters, Query()]):
 @router.get("/curriculum")
 def curriculum(connection: Catalog, branch: Code, regulation: Code | None = None):
     return [dict(row) for row in connection.execute(f"""
+        WITH public_papers AS MATERIALIZED (
+            SELECT p.id, p.subject_id FROM papers p WHERE {db.PUBLIC_PAPER}
+        )
         SELECT c.branch, c.regulation, c.semester, c.code, c.name, c.source_url, c.source_page,
-               (SELECT count(DISTINCT p.id) FROM papers p
+               (SELECT count(DISTINCT p.id) FROM public_papers p
                 JOIN subjects s ON s.id = p.subject_id
                 JOIN universities u ON u.id = s.university_id
                 JOIN regulations r ON r.id = s.regulation_id
                 JOIN paper_offerings po ON po.paper_id = p.id
                 JOIN subject_offerings o ON o.id = po.offering_id
                 JOIN branches b ON b.id = o.branch_id
-                WHERE {db.PUBLIC_PAPER} AND u.code = 'AU' AND r.code = c.regulation
+                WHERE u.code = 'AU' AND r.code = c.regulation
                   AND b.code = c.branch AND o.semester = c.semester AND (
                     s.code = c.code OR EXISTS (
                       SELECT 1 FROM subject_aliases a WHERE a.subject_id = s.id AND a.name = c.code
