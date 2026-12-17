@@ -17,6 +17,7 @@ RUN install -d -o oracle -g oracle /app/data
 ENV CAMPUS_ORACLE_DEMO_MODE=1
 COPY --chown=oracle:oracle seed-data/ /app/data/
 USER oracle
+RUN /app/.venv/bin/python -m campus_oracle.pyq.import_links /app/data/pyq/practice-paper-links.json
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD ["/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
 ENTRYPOINT ["/bin/sh", "/app/campus_oracle/container-start.sh"]

@@ -60,8 +60,12 @@ def curriculum(connection: Catalog, branch: Code, regulation: Code | None = None
     return [dict(row) for row in connection.execute(f"""
         WITH public_papers AS MATERIALIZED (
             SELECT p.id, p.subject_id FROM papers p WHERE {db.PUBLIC_PAPER}
+        ), practice_titles AS MATERIALIZED (
+            SELECT DISTINCT paper_title(s.name) AS title
+            {db.PAPER_SCOPE} WHERE {db.PRACTICE_PAPER}
         )
         SELECT c.branch, c.regulation, c.semester, c.code, c.name, c.source_url, c.source_page,
+               EXISTS (SELECT 1 FROM practice_titles WHERE title = paper_title(c.name)) AS practice_available,
                (SELECT count(DISTINCT p.id) FROM public_papers p
                 JOIN subjects s ON s.id = p.subject_id
                 JOIN universities u ON u.id = s.university_id
@@ -84,6 +88,12 @@ def curriculum(connection: Catalog, branch: Code, regulation: Code | None = None
 @router.get("/references", response_model=list[Paper])
 def practice_references(connection: Catalog, q: SearchText, university: Code, regulation: Code | None = None):
     return db.mapped_reference_papers(connection, q, university, regulation)
+
+
+@router.get("/practice-papers", response_model=list[Paper])
+def practice_papers(connection: Catalog, q: SearchText, regulation: Code | None = None,
+                    branch: Code | None = None, semester: Annotated[int | None, Query(ge=1, le=8)] = None):
+    return db.same_title_practice_papers(connection, q, regulation, branch, semester)
 
 
 class PaperRequest(BaseModel):

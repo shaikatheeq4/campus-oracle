@@ -214,6 +214,9 @@ function renderDirectory() {
   const matches = coursesByBranch.filter(course =>
     (!directoryRegulation.value || course.regulation === directoryRegulation.value)
     && (!directorySemester.value || course.semester === Number(directorySemester.value)));
+  matches.sort((a, b) =>
+    Number(Boolean(b.paper_count)) - Number(Boolean(a.paper_count))
+    || Number(Boolean(b.practice_available)) - Number(Boolean(a.practice_available)));
   directoryCourses.replaceChildren();
   directoryStatus.textContent = matches.length
     ? matches.length + (matches.length === 1 ? " subject offering" : " subject offerings")
@@ -224,11 +227,14 @@ function renderDirectory() {
     summary.append(node("strong", course.name), node("p", [
       course.code, course.regulation, "Semester " + course.semester,
     ].join(" · ")));
-    if (!course.paper_count) summary.append(node("p", "No matching question papers on file"));
+    if (!course.paper_count) {
+      summary.append(node("p", course.practice_available
+        ? "Practice papers from another university" : "No matching question papers on file"));
+    }
     const actions = node("div", "", "paper-actions");
     const label = course.paper_count
       ? `View ${course.paper_count} question ${course.paper_count === 1 ? "paper" : "papers"}`
-      : "Search question papers";
+      : course.practice_available ? "View practice papers" : "Search question papers";
     const button = node("button", label, "paper-button");
     button.type = "button";
     button.addEventListener("click", () => {
@@ -300,10 +306,20 @@ async function showPracticeReferences(request) {
   const params = new URLSearchParams({ q: query, university });
   if (filters.has("regulation")) params.set("regulation", filters.get("regulation"));
   try {
-    const papers = await jsonRequest("/api/pyq/references?" + params, { signal: request.signal });
+    let papers = await jsonRequest("/api/pyq/references?" + params, { signal: request.signal });
+    if (request.signal.aborted) return;
+    let description = "No papers match your filters. These papers are from another university with overlapping syllabus topics. Their regulation and exam details may differ.";
+    if (!papers.length && university === "AU") {
+      params.delete("university");
+      for (const key of ["branch", "semester"]) {
+        if (filters.has(key)) params.set(key, filters.get(key));
+      }
+      papers = await jsonRequest("/api/pyq/practice-papers?" + params, { signal: request.signal });
+      description = "No Annamacharya papers match your filters. These B.Tech practice papers share the subject title. Check your syllabus for topic differences.";
+    }
     if (request.signal.aborted || !papers.length) return;
     heading.textContent = "Related practice papers";
-    message.textContent = "No papers match your filters. These papers are from another university with overlapping syllabus topics. Their regulation and exam details may differ.";
+    message.textContent = description;
     visiblePapers = papers;
     renderPapers();
   } catch { /* The search result and request action remain available. */ }

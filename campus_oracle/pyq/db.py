@@ -64,6 +64,20 @@ PUBLIC_PAPER = f"""p.verification_status = 'verified' AND ({PAPER_ACCESS} OR NOT
     AND ps.verification_status = 'verified' AND {SYLLABUS_LINK}
 ))"""
 
+OFFICIAL_PAPER_LINK = f"""EXISTS (
+    SELECT 1 FROM paper_sources ps JOIN sources src ON src.id = ps.source_id
+    WHERE ps.paper_id = p.id AND ps.verification_status = 'verified'
+      AND ps.link_allowed = 1 AND src.source_kind = 'official'
+      AND public_url(ps.original_url) IS NOT NULL AND NOT {SYLLABUS_LINK}
+)"""
+
+PRACTICE_PAPER = f"""p.verification_status = 'verified' AND u.code <> 'AU'
+    AND s.degree = 'B.Tech' AND {OFFICIAL_PAPER_LINK}"""
+
+
+def paper_title(value):
+    return " ".join(re.findall(r"[^\W_]+", value.casefold().replace("&", " and ")))
+
 
 @contextmanager
 def connect(path: Path, *, read_only: bool = False):
@@ -74,6 +88,7 @@ def connect(path: Path, *, read_only: bool = False):
         connection.row_factory = sqlite3.Row
         connection.create_function("is_syllabus_url", 1, is_syllabus_url, deterministic=True)
         connection.create_function("public_url", 1, public_url, deterministic=True)
+        connection.create_function("paper_title", 1, paper_title, deterministic=True)
         connection.execute("PRAGMA foreign_keys = ON")
         with connection:
             yield connection
@@ -245,12 +260,7 @@ def recent_papers(connection):
 
 def mapped_reference_papers(connection, query, university, regulation):
     rows = connection.execute(PAPER_COLUMNS + PAPER_SCOPE + f"""
-        WHERE p.verification_status = 'verified' AND EXISTS (
-            SELECT 1 FROM paper_sources ps JOIN sources src ON src.id = ps.source_id
-            WHERE ps.paper_id = p.id AND ps.verification_status = 'verified'
-              AND ps.link_allowed = 1 AND src.source_kind = 'official'
-              AND public_url(ps.original_url) IS NOT NULL AND NOT {SYLLABUS_LINK}
-        ) AND EXISTS (
+        WHERE p.verification_status = 'verified' AND {OFFICIAL_PAPER_LINK} AND EXISTS (
             SELECT 1 FROM subject_mappings m
             JOIN subjects own ON own.id = CASE WHEN m.left_subject_id = s.id
                 THEN m.right_subject_id ELSE m.left_subject_id END
@@ -265,6 +275,24 @@ def mapped_reference_papers(connection, query, university, regulation):
         )
         ORDER BY p.exam_year DESC, p.exam_month DESC, p.id DESC LIMIT 6
     """, (university, regulation, regulation, query, query, query))
+    return with_offerings_and_sources(connection, rows)
+
+
+def same_title_practice_papers(connection, query, regulation, branch, semester):
+    courses = """
+        WITH matching_titles AS (
+            SELECT DISTINCT paper_title(name) AS title FROM curriculum_courses
+            WHERE (code = upper(?) OR paper_title(name) = paper_title(?))
+              AND (? IS NULL OR regulation = ?)
+              AND (? IS NULL OR branch = ?)
+              AND (? IS NULL OR semester = ?)
+        )
+    """
+    rows = connection.execute(courses + PAPER_COLUMNS + PAPER_SCOPE + f"""
+        WHERE {PRACTICE_PAPER}
+          AND paper_title(s.name) = (SELECT min(title) FROM matching_titles HAVING count(*) = 1)
+        ORDER BY p.exam_year DESC, p.exam_month DESC, p.id DESC LIMIT 6
+    """, (query, query, regulation, regulation, branch, branch, semester, semester))
     return with_offerings_and_sources(connection, rows)
 
 
