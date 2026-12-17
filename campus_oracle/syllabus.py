@@ -4,6 +4,20 @@ import re
 from dataclasses import dataclass, field
 
 COURSE_HEADING = re.compile(r"^[ \t]*Title of the Course[ \t]*:[ \t]*(.+)$", re.I | re.M)
+UNIT_NUMBERS = {roman: number for number, roman in enumerate(("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"), 1)}
+UNIT_NUMBERS.update({str(number): number for number in range(1, 11)})
+UNIT_NUMBER = "|".join(UNIT_NUMBERS)
+UNIT_HEADING = re.compile(rf"^[ \t]*unit[ \t]+(?P<number>{UNIT_NUMBER})\b[^\r\n]*", re.I | re.M)
+UNIT_BOUNDARY = re.compile(
+    rf"^[ \t]*(?:unit[ \t]+(?:{UNIT_NUMBER})\b|prescribed text|text books?|reference books?|course outcomes|co-po mapping|title of the course)",
+    re.I | re.M,
+)
+UNIT_QUESTION = re.compile(
+    r"(?:(?:what|which) topics (?:are )?(?:(?:covered|listed|included) )?in |"
+    r"(?:show|list) (?:the )?topics in |what is (?:covered )?in )?"
+    rf"unit (?P<number>{UNIT_NUMBER}) (?:of|for|in) (?P<title>.+?)"
+    r"(?: (?:under|for) (?:regulation )?[a-z]{1,3}\d{2})?"
+)
 WHOLE_COURSE = re.compile(r"\b(?:full|complete|entire|whole)\b.*\bsyllabus\b")
 REQUEST_PREFIX = re.compile(
     r"^(?:(?:please|can you|could you) )?(?:(?:give|show|provide|list)(?: me)? )?(?:the )?"
@@ -70,6 +84,28 @@ def course_sections(pages):
         if active is not None and page["text"].strip():
             active.pages.append(page)
     return sections
+
+
+def named_unit_excerpt(pages, question):
+    """Return a complete, explicitly bounded unit from a uniquely named course."""
+    query = UNIT_QUESTION.fullmatch(normalize(question))
+    if query is None:
+        return None
+    courses = [course for course in course_sections(pages) if normalize(course.title) == query["title"]]
+    if len(courses) != 1:
+        return None
+    number = UNIT_NUMBERS[query["number"]]
+    for page in courses[0].pages:
+        text = page["text"]
+        course_heading = COURSE_HEADING.search(text)
+        for heading in UNIT_HEADING.finditer(text, course_heading.end() if course_heading else 0):
+            if UNIT_NUMBERS[heading["number"].casefold()] != number:
+                continue
+            boundary = UNIT_BOUNDARY.search(text, heading.end())
+            if boundary and (body := text[heading.end():boundary.start()].strip()):
+                quote = text[heading.start():boundary.start()].strip()
+                return page, heading[0].strip(), body, quote
+    return None
 
 
 def find_full_syllabus(pages, question):

@@ -166,6 +166,26 @@ function createSourceLink(citation) {
   return link;
 }
 
+function showProviderProblem(title, message, passages = []) {
+  showResult("error", title, message);
+  if (!passages.length) return;
+
+  const details = document.createElement("details");
+  details.className = "syllabus-page";
+  const summary = document.createElement("summary");
+  summary.textContent = "Review related source excerpts";
+  details.append(summary);
+  for (const passage of passages) {
+    const excerpt = document.createElement("div");
+    excerpt.className = "syllabus-text";
+    const text = document.createElement("p");
+    text.textContent = passage.text;
+    excerpt.append(createSourceLink(passage), text);
+    details.append(excerpt);
+  }
+  claims.append(details);
+}
+
 function showAnswer(answer) {
   // Older running servers still serve the new frontend while returning the original page claims.
   const fullSyllabus = answer.full_syllabus ?? answer.claims.every((claim) =>
@@ -361,11 +381,11 @@ form.addEventListener("submit", async (event) => {
     if (!response.ok) {
       const message = typeof answer.detail === "string"
         ? answer.detail : "Check your question and try again.";
-      showResult("error", "Couldn’t get an answer", message);
+      showProviderProblem("Couldn’t get an answer", message, answer.passages);
     } else if (answer.status === "answered") {
       showAnswer(answer);
     } else if (answer.status === "provider_timeout") {
-      showResult("error", "The answer service timed out", answer.message);
+      showProviderProblem("The answer service timed out", answer.message, answer.passages);
     } else {
       showNoMatch(answer, question);
     }

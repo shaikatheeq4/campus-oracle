@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="/static/styles.css?v=paper-search">
   <link rel="stylesheet" href="/static/papers.css?v=focused-views">
   <script src="/static/views.js" defer></script>
-  <script src="/static/papers.js?v=paper-search" type="module"></script>
-  <script src="/static/app.js?v=answer-diagnostics" defer></script>
+  <script src="/static/papers.js?v=demo-read-only" type="module"></script>
+  <script src="/static/app.js?v=provider-excerpts" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -156,8 +156,6 @@
       </div>
       <p id="paper-message" class="paper-message" role="status">Loading papers…</p>
       <a id="paper-library-link" class="paper-button" href="https://annamacharyauniversity.edu.in/e-resources/" target="_blank" rel="noopener" hidden>Annamacharya digital library ↗</a>
-      <button id="request-paper" class="paper-button" type="button" hidden>Request this paper</button>
-      <p id="paper-request-status" role="status"></p>
       <button id="retry-papers" class="paper-button" type="button" hidden>Try again</button>
       <ul id="paper-results" class="paper-results"></ul>
       <nav id="paper-pagination" class="paper-pagination" aria-label="Paper result pages" hidden>

@@ -16,8 +16,6 @@ let filters = new URLSearchParams();
 let controller;
 let visiblePapers = [];
 const libraryLink = document.querySelector("#paper-library-link");
-const requestPaper = document.querySelector("#request-paper");
-const requestStatus = document.querySelector("#paper-request-status");
 const uploadDialog = document.querySelector("#paper-upload");
 const analysisDialog = document.querySelector("#paper-analysis");
 const directoryBranch = document.querySelector("#directory-branch");
@@ -152,8 +150,6 @@ async function showDiscovery() {
   message.textContent = "Loading papers…";
   message.hidden = false;
   count.textContent = "";
-  requestPaper.hidden = true;
-  requestStatus.textContent = "";
   pagination.hidden = true;
   retry.hidden = true;
   visiblePapers = [];
@@ -322,8 +318,6 @@ async function searchPapers(page = 1, moveFocus = false) {
   params.set("page_size", pageSize);
   heading.textContent = "Exam papers";
   libraryLink.hidden = true;
-  requestPaper.hidden = true;
-  requestStatus.textContent = "";
   message.textContent = "Loading papers…";
   message.hidden = false;
   count.textContent = "";
@@ -351,8 +345,6 @@ async function searchPapers(page = 1, moveFocus = false) {
       message.textContent = narrowed
         ? "No papers match these filters."
         : "No papers are published yet.";
-      requestPaper.hidden = !filters.get("q");
-      requestPaper.disabled = false;
       libraryLink.hidden = !filters.get("q") || ![null, "AU"].includes(filters.get("university"));
       if (page === 1 && !result.total) await showPracticeReferences(request);
     }
@@ -423,20 +415,6 @@ function updateSuggestions() {
 form.elements.q.addEventListener("input", updateSuggestions);
 form.addEventListener("change", (event) => {
   if (event.target instanceof HTMLSelectElement) updateSuggestions();
-});
-
-requestPaper.addEventListener("click", async () => {
-  requestPaper.disabled = true;
-  const request = { subject: filters.get("q"), university: filters.get("university"),
-                    exam_year: filters.has("exam_year") ? Number(filters.get("exam_year")) : null };
-  try {
-    await jsonRequest("/api/pyq/requests", { method: "POST", headers: { "Content-Type": "application/json" },
-                                             body: JSON.stringify(request) });
-    requestStatus.textContent = "Paper request received.";
-  } catch (error) {
-    requestStatus.textContent = error.message;
-    requestPaper.disabled = false;
-  }
 });
 
 const uploadForm = document.querySelector("#paper-upload-form");

@@ -107,6 +107,8 @@ class Submission(BaseModel):
 
 @router.post("/requests", status_code=202)
 def request_paper(details: PaperRequest, catalog: CatalogPath):
+    if os.getenv("CAMPUS_ORACLE_DEMO_MODE") == "1":
+        raise HTTPException(403, "Paper requests are disabled in this demo.")
     with db.connect(catalog) as connection:
         connection.execute("BEGIN IMMEDIATE")
         if connection.execute("""

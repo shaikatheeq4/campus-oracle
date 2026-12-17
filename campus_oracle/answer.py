@@ -20,6 +20,7 @@ from campus_oracle.syllabus import (
     course_code_locations,
     course_detail_excerpt,
     find_full_syllabus,
+    named_unit_excerpt,
     normalize,
     requests_complete_syllabus,
     semester_credit_matches,
@@ -30,6 +31,7 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 GEMINI_API_REVISION = "2026-05-20"
 GEMINI_TIMEOUT_SECONDS = 20
+GEMINI_RETRY_BUDGET_SECONDS = 30
 INSUFFICIENT_EVIDENCE = "Insufficient evidence in the retrieved passages to answer this question."
 REGULATION_MISMATCH = "Insufficient evidence for the requested regulation."
 FEE_PAYMENT_QUERY = re.compile(
@@ -201,19 +203,28 @@ def request_gemini(instructions, payload, response_format):
     # Keep the API key on the original Google request if a redirect occurs.
     request.add_unredirected_header("x-goog-api-key", api_key)
     stage = "citation review" if response_format is EvidenceReview else "answer drafting"
-    started = time.monotonic()
+    deadline = time.monotonic() + GEMINI_RETRY_BUDGET_SECONDS
+    socket_timeout = GEMINI_TIMEOUT_SECONDS
     try:
         try:
-            with urlopen(request, timeout=GEMINI_TIMEOUT_SECONDS) as response:
+            with urlopen(request, timeout=socket_timeout) as response:
                 interaction = json.load(response)
-        except HTTPError as first_error:
-            remaining = GEMINI_TIMEOUT_SECONDS - (time.monotonic() - started)
-            if (first_error.code not in {502, 503} or
-                    (first_error.headers and first_error.headers.get("Retry-After")) or remaining < 12):
+        except OSError as first_error:
+            if isinstance(first_error, HTTPError):
+                retryable = first_error.code in {500, 502, 503, 504} and not (
+                    first_error.headers and first_error.headers.get("Retry-After")
+                )
+            else:
+                cause = first_error.reason if isinstance(first_error, URLError) else first_error
+                retryable = isinstance(cause, TimeoutError)
+            remaining = deadline - time.monotonic()
+            if not retryable or remaining < 9:
                 raise
-            first_error.close()
-            time.sleep(.5)
-            with urlopen(request, timeout=remaining - .5) as response:
+            if isinstance(first_error, HTTPError):
+                first_error.close()
+            time.sleep(1)
+            socket_timeout = min(GEMINI_TIMEOUT_SECONDS, remaining - 1)
+            with urlopen(request, timeout=socket_timeout) as response:
                 interaction = json.load(response)
     except HTTPError as error:
         with error:
@@ -223,7 +234,7 @@ def request_gemini(instructions, payload, response_format):
         cause = error.reason if isinstance(error, URLError) else error
         if isinstance(cause, TimeoutError):
             raise ProviderTimeout(
-                f"Gemini timed out during {stage} (TimeoutError, {GEMINI_TIMEOUT_SECONDS}s socket limit)."
+                f"Gemini timed out during {stage} (TimeoutError, {socket_timeout:.0f}s socket limit)."
             ) from None
         raise ProviderError(f"Gemini request failed ({type(error).__name__}).") from None
     except ValueError:
@@ -375,14 +386,15 @@ def answer_question(index, question, request=None):
             return []
 
     codes = {code.upper() for code in COURSE_CODE.findall(question)}
-    if len(codes) == 1:
-        detail = course_detail_excerpt(index.pages, next(iter(codes)), question)
-        if detail:
-            page, heading, body, quote = detail
-            return [Claim(
-                text=f"{heading.rstrip(':')} — {normalize_whitespace(body)}",
-                citations=[Citation(source_filename=page["source_filename"], page_number=page["page_number"], quote=quote)],
-            )]
+    detail = course_detail_excerpt(index.pages, next(iter(codes)), question) if len(codes) == 1 else None
+    if not detail:
+        detail = named_unit_excerpt(index.pages, question)
+    if detail:
+        page, heading, body, quote = detail
+        return [Claim(
+            text=f"{heading.rstrip(':')} — {normalize_whitespace(body)}",
+            citations=[Citation(source_filename=page["source_filename"], page_number=page["page_number"], quote=quote)],
+        )]
     if len(codes) == 1 and re.search(r"\b(?:branch|department)\b", question, re.I) and "semester" in question.casefold():
         code = next(iter(codes))
         locations = course_code_locations(index.pages, code)
